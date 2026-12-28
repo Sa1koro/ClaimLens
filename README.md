@@ -2,7 +2,9 @@
 
 点击 AI 回答中的一句话，查看论文里对应的原句，再决定是否把它写进自己的笔记。ClaimLens 是一个中文论文阅读交互原型，用来研究逐句定位证据能否帮助读者发现回答中的错误。
 
-**[下载离线版](https://github.com/Sa1koro/ClaimLens/raw/refs/heads/main/index.html)**　保存后用浏览器打开 `index.html` 即可。题目、原文摘录和六张论文原页都放在这个文件里，只有查看外部论文和许可链接时需要联网。
+**[在线体验对读](https://sa1koro.github.io/ClaimLens/)**　｜　[下载离线版](https://github.com/Sa1koro/ClaimLens/raw/refs/heads/main/index.html)
+
+离线使用时，保存 `index.html` 后用浏览器打开即可。题目、原文摘录和六张论文原页都放在这个文件里，只有查看外部论文和许可链接时需要联网。
 
 ![对读界面，左侧是四条待核对的中文结论，右侧标出论文原文中的统计对象和百分比](preview.png)
 
