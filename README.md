@@ -1,44 +1,39 @@
 # ClaimLens 对读
 
-点击 AI 回答中的一句话，查看论文里对应的原句，再决定是否把它写进自己的笔记。ClaimLens 是一个中文论文阅读交互原型，用来研究逐句定位证据能否帮助读者发现回答中的错误。
+[论文对读](https://sa1koro.github.io/ClaimLens/) · [追查勘误](https://sa1koro.github.io/ClaimLens/#audit) · [带入自己的材料](https://sa1koro.github.io/ClaimLens/#bring) · [盲核实验](https://sa1koro.github.io/ClaimLens/#study)
 
-**[在线体验对读](https://sa1koro.github.io/ClaimLens/)**　｜　[下载离线版](https://github.com/Sa1koro/ClaimLens/raw/refs/heads/main/index.html)
+同一个百分比出现在回答和原文里，统计的却可能是两样东西。ClaimLens 让读者从一句 AI 回答回到论文，再把带有适用条件和出处的句子写进笔记。
 
-离线使用时，保存 `index.html` 后用浏览器打开即可。题目、原文摘录和六张论文原页都放在这个文件里，只有查看外部论文和许可链接时需要联网。
+![点击回答与论文中的词组，相互定位统计对象](preview.png)
 
-![对读界面，左侧是四条待核对的中文结论，右侧标出论文原文中的统计对象和百分比](preview.png)
+## 用一分钟核对一句回答
 
-## 从一个百分比开始
+1. 在第一句点 **74.5%**，再点 **生成陈述**。看 PDF 原页的两组词。金色标出正在看的位置，另一处保留青色作对照。颜色不表示系统的正误判断。
+2. 反过来点原页上的彩色文字。试着保留统计对象、改数字，或者保留数字、改统计对象。点整页看段落前后的限制。
+3. 选择保留、改写或存疑。上方「笔记」可以导出给 Obsidian 或 Notion 的 Markdown。页面内存只保留到刷新或关闭。
+4. 试试「回放转述过程」。以同一篇论文为底本的多次转述可能重复放大同一处误解。案例中二手转述均为模拟。
 
-示例回答里写着“平均有 74.5% 的生成陈述得到了引用材料的充分支持”。在论文第 7 页能找到 74.5%，但这个数字的分母是什么？
+阅读页支持 1–4 选句，方向键切换词组，P 看论文原页，E 写笔记，Esc 关闭对话框。
 
-1. 在「核对示例」里点选一条结论，对照右侧的英文原句。
-2. 点击「查看高亮原页」，读一读原文前后的限定条件。
-3. 选择「原文支持」「有误」或「暂不能判断」，查看解析。
+## 论文本身也可能需要修正
 
-中文结论和对应引文均已预先编排，用于模拟阅读 AI 摘要的过程。原型直接在浏览器里运行。
+「追查勘误」对照 [2010 年原刊](https://doi.org/10.1257/aer.100.2.573)、[原作者勘误表 1](https://carmenreinhart.com/wp-content/uploads/2020/02/36_data.pdf#page=8) 和 [Herndon 等的复核工作论文表 2、3](https://www.peri.umass.edu/wp-content/uploads/joomla/images/WP322.pdf#page=21)。选择不同年份和加权口径，逐国排除数据，再把当下的计算与出处附在笔记里。按表 2 已四舍五入的国均值近似复算，只展示一条逐步调整路径。作者勘误与复核文章采用的口径不同。不能从一处异常直接推断动机。
 
-## 对照体验
+## 使用现有 Coding Agent
 
-选择「对照体验」后，每人阅读两篇新论文，每篇四道题。两种界面都可以查看全部摘录和原页。
+在「我的材料」复制完整核对指令，或把 [claim-skill](skills/claim-skill/SKILL.md) 交给支持技能的 Agent。传入你的回答与有权使用的原件，要求按约定输出 JSON。导入后可检查短引是否为所附上下文的精确子串，按底本标识归并转述，比较候选改写，编辑并导出笔记。底本与上下文由外部 Agent 提供。仍须核查出版记录和原件，文本匹配不能证明来源真实、独立或足以支持结论。
 
-| 界面 | 如何查找证据 |
-| --- | --- |
-| A 引用列表 | 按论文顺序浏览四段引文，自行找到相关段落。 |
-| B 逐句定位 | 点击结论跳转到相应段落，仍可上下浏览其他引文。 |
+网页本身不请求在线大模型，不传输导入材料。示例、候选出处和质询预先编排，可离线运行。下载整个仓库后用浏览器打开 index.html 即可。打开外部链接和使用外部 Agent 取决于各自的服务。
 
-四种任务序列平衡论文与界面的先后顺序，每组内随机出题。完成两组后可以查看个人的错误发现率、误报率、暂缓判断和单题用时，并导出逐题 CSV。
+## 读者真的更会查错吗？
 
-作答记录只存在当前页面内存中，刷新或关闭页面会清空。需要保存时，请先导出 CSV。
+[研究方案](PROTOCOL.md) 是待开展的试点，尚无用户成效数据。快速体验 3 题只展示操作。正式任务 12 题，先初判，再核对、选择出处并写最终笔记。按参与者比较 A 引用列表、B 增加候选原段定位、C 再加预制的模型质询。B、C 含错配，C 还含可能带偏读者的问题。导出 JSON、CSV 和隐藏条件的盲评表，分别看读者发现了什么、最后写进笔记的是什么。
 
-「验证设计」介绍了计划招募 24 人的探索性研究。单次体验结果仅供个人复盘，研究尚待开展。
+## 论文与许可
 
-## 论文和署名
+- Liu、Zhang、Liang (2023). [Evaluating Verifiability in Generative Search Engines](https://aclanthology.org/2023.findings-emnlp.467/)，PDF 第 4、6、7 页。
+- Gao、Yen、Yu、Chen (2023). [Enabling Large Language Models to Generate Text with Citations](https://aclanthology.org/2023.emnlp-main.398/)，PDF 第 2、3 页。
+- Rajpurkar、Jia、Liang (2018). [Know What You Don’t Know: Unanswerable Questions for SQuAD](https://aclanthology.org/P18-2124/)，PDF 第 2、4 页。
 
-以下页码按 PDF 文件计数。
+上述论文节选与原页出自 ACL Anthology，© Association for Computational Linguistics，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用。原页为灰度图，叠加高亮；英文摘录合并换行，题目和中文解释为改编。
 
-- Nelson F. Liu, Tianyi Zhang, Percy Liang (2023). [Evaluating Verifiability in Generative Search Engines](https://aclanthology.org/2023.findings-emnlp.467/). 第 6、7 页。
-- Tianyu Gao, Howard Yen, Jiatong Yu, Danqi Chen (2023). [Enabling Large Language Models to Generate Text with Citations](https://aclanthology.org/2023.emnlp-main.398/). 第 2、3 页。
-- Pranav Rajpurkar, Robin Jia, Percy Liang (2018). [Know What You Don’t Know: Unanswerable Questions for SQuAD](https://aclanthology.org/P18-2124/). 第 2、4 页。
-
-论文原文与页面来自 ACL Anthology，© Association for Computational Linguistics，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用。英文摘录合并了换行，原页转为灰度并在展示时叠加高亮。中文模拟结论和解析依据论文改编。
