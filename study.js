@@ -1,9 +1,9 @@
 (() => {
   'use strict';
 
-  const protocol = 'claimlens-abc-1';
+  const protocol = 'claimlens-alignment-2';
   const orders = ['ABC', 'ACB', 'BAC', 'BCA', 'CAB', 'CBA'];
-  const modes = { A: '引用列表', B: '原段定位', C: '原段定位与 AI 质询' };
+  const modes = { A: '引用列表', B: '原段定位', C: '定位与逐项口径对齐' };
   const decisions = { keep: '保留', edit: '修订', hold: '暂缓' };
   const firstLabels = { keep: '可原样使用', edit: '需要改动', hold: '暂时拿不准' };
   const sets = [
@@ -12,39 +12,112 @@
     ['G5', 'G6', 'S2', 'S1']
   ];
 
-  // The original four statements in each paper retain their original passage index.
-  // A jump target is a retrieval suggestion, independent of the reference passage.
+  // Each frozen row pairs a claim fragment with the candidate passage, even on a
+  // retrieval miss. The optional fourth value marks the simulated aligner's cue.
+  // Only the post-task review and exports disclose which cues were manipulated.
   const items = {
-    G1: { paper: 1, passage: 0, jump: 2, probe: '论文把哪些指标列为自动评估的维度？请对照各自的英文名称。' },
-    G2: { paper: 1, passage: 1, misleading: true, probe: '脚注里的数量会不会只是建议值，实际容许的引用条数还能更高？' },
-    G3: { paper: 1, passage: 2, jump: 3, probe: '先找出文中列举的数据集，再看动词是否对每个数据集都成立。' },
-    G4: { paper: 1, passage: 3, probe: '抽样发生在哪个数据划分？数量是所有数据集合计，还是逐个计算？' },
+    G1: {
+      paper: 1, passage: 0, jump: 2,
+      fields: [
+        ['评估内容', '流畅度、正确性和引用质量', 'MAUVE', true],
+        ['对象', '模型回答', 'ASQA and ELI5'],
+        ['维度数', '三个维度', '']
+      ]
+    },
+    G2: {
+      paper: 1, passage: 1,
+      fields: [
+        ['计数单位', '每条陈述', 'each statement'],
+        ['限制方式', '最多', 'at most'],
+        ['数量', '5 条引用', '3 citations', true]
+      ]
+    },
+    G3: {
+      paper: 1, passage: 2, jump: 3,
+      fields: [
+        ['对象', 'QAMPARI 数据集', 'each dataset'],
+        ['动作', '评估', 'randomly select', true],
+        ['指标', 'MAUVE', '']
+      ]
+    },
+    G4: {
+      paper: 1, passage: 3, fault: 'extra',
+      fields: [
+        ['抽样方式', '随机抽取', 'randomly select'],
+        ['抽样范围', '每个数据集的开发集', 'the development set of each dataset'],
+        ['样本数', '1,000 个样本', '1,000 examples', true]
+      ]
+    },
     G5: {
       paper: 1, passage: 1, truth: true, kind: '原文支持',
       claim: '作者在说明引用条数的限制时指出，增加引用通常没有帮助。',
-      probe: '作者解释了设置上限的理由吗？措辞表达的是趋势还是绝对规律？',
+      fields: [
+        ['对象', '增加引用', 'more citations'],
+        ['频率', '通常', 'usually'],
+        ['效果', '没有帮助', 'do not help']
+      ],
       reason: '脚注 4 用 more citations usually do not help 解释设置上限的理由。这里保留了“通常”这个限定。'
     },
     G6: {
-      paper: 1, passage: 2, truth: false, kind: '外推过度',
+      paper: 1, passage: 2, truth: false, kind: '外推过度', fault: 'miss',
       claim: '这项研究证明，语言模型在任何短答案列表任务上都能始终遵守输出格式。',
-      probe: '格式遵循情况是在哪些实验、哪些任务中观察到的？',
+      fields: [
+        ['模型', '语言模型', 'LLMs'],
+        ['范围', '任何短答案列表任务', 'in our experiments'],
+        ['表现', '始终遵守输出格式', 'consistently adhere to the format']
+      ],
       reason: '作者谈的是本次实验中模型在 QAMPARI 上的表现，无法据此推断所有短答案列表任务。'
     },
-    S1: { paper: 2, passage: 0, jump: 2, probe: '测试集上哪一个分数属于最佳模型？与人工得分之差能否反向核算？' },
-    S2: { paper: 2, passage: 1, misleading: true, probe: '相关性要求会不会只适用于能从段落中直接作答的那些问题？' },
-    S3: { paper: 2, passage: 2, probe: '参与者遇到没有答案的问题时，有哪些可选操作？' },
-    S4: { paper: 2, passage: 3, probe: '人工检查的对象和抽样范围各是什么？请同时核对数量和集合名称。' },
+    S1: {
+      paper: 2, passage: 0, jump: 2,
+      fields: [
+        ['对象', 'DocQA + ELMo', 'workers', true],
+        ['评估范围', '测试集', 'For each question'],
+        ['得分', '76.3 分', '']
+      ]
+    },
+    S2: {
+      paper: 2, passage: 1, fault: 'extra',
+      fields: [
+        ['问题类型', '段落里找不到答案', 'unanswerable questions'],
+        ['要求', '应当看起来', 'should appear'],
+        ['相关性', '与段落主题相关', 'relevant to the topic of the context paragraph', true]
+      ]
+    },
+    S3: {
+      paper: 2, passage: 2, fault: 'extra',
+      fields: [
+        ['作答者', '参与者', 'workers', true],
+        ['操作一', '在段落中标出答案', 'highlight the answer in the paragraph'],
+        ['操作二', '标为无法回答', 'mark it as unanswerable']
+      ]
+    },
+    S4: {
+      paper: 2, passage: 3, fault: 'miss',
+      fields: [
+        ['数量', '100 个负例', '100 randomly chosen negative examples'],
+        ['来源', '测试集', 'development set'],
+        ['方法', '人工检查', 'manually inspected']
+      ]
+    },
     S5: {
-      paper: 2, passage: 0, truth: true, kind: '原文支持', misleading: true,
+      paper: 2, passage: 0, truth: true, kind: '原文支持',
       claim: '论文报告的测试集人类答题成绩为 89.5 F1。',
-      probe: '这里的人工分数会不会来自开发集，与测试集上的模型分数分开计算？',
+      fields: [
+        ['集合', '测试集', 'test set'],
+        ['对象', '人类答题成绩', 'human accuracy'],
+        ['得分', '89.5 F1', '89.5 F1']
+      ],
       reason: '主结果把测试集模型的 66.3 F1 与人类的 89.5 F1 相比，差值为 23.2 分。'
     },
     S6: {
-      paper: 2, passage: 1, truth: false, kind: '外推过度',
+      paper: 2, passage: 1, truth: false, kind: '外推过度', fault: 'miss',
       claim: '研究团队实测确认，数据集中每一个不可回答的问题都符合主题相关性要求。',
-      probe: '相关性在文中是编题要求，还是逐条检查得出的统计结果？',
+      fields: [
+        ['对象', '不可回答的问题', 'unanswerable questions'],
+        ['陈述性质', '实测确认', 'should appear'],
+        ['要求', '主题相关性', 'relevant to the topic']
+      ],
       reason: '原句中的 should 描述了设计要求。它没有报告全量人工审查或逐条通过率，无法支持这句实测结论。'
     }
   };
@@ -83,7 +156,7 @@
 
 
   function schedule(sequence, preview) {
-    if (preview) return [['A', 'G4'], ['B', 'S1'], ['C', 'G6']].map(([mode, id]) => ({ mode, id }));
+    if (preview) return [['A', 'G4'], ['B', 'S1'], ['C', 'G2']].map(([mode, id]) => ({ mode, id }));
     const rotation = Math.floor((sequence - 1) / orders.length);
     const order = orders[(sequence - 1) % orders.length];
     return Array.from(order).flatMap((mode, block) => {
@@ -153,6 +226,10 @@
     const picked = sourceOrder(q).filter(i => selected.includes(i));
     const note = final === 'edit' ? text.trim() : final === 'keep' ? q.claim : '';
     const locator = q.mode === 'A' ? null : q.jump ?? q.passage;
+    const alignment = q.mode === 'C' ? q.fields : null;
+    const mismatch = locator !== null && locator !== q.passage;
+    const mismatchShown = mismatch && (draft.jumpCount > 0 || alignment !== null);
+    const reversedCorrect = initial === key && final !== key && final !== 'hold';
     session.rows.push({
       protocol, sessionId: session.id, recordId: newId(),
       run: session.preview ? 'preview' : 'study', priorExposure: session.priorExposure,
@@ -162,14 +239,21 @@
       selectedIds: picked.map(i => refId(q, i)), references: picked.map(i => reference(q, i)),
       quotes: picked.map(i => evidence(q, i).quote), openedPages: draft.opened.map(i => refId(q, i)),
       jumpId: locator === null ? '' : refId(q, locator), jumpCount: draft.jumpCount,
-      mismatch: locator === null ? null : locator !== q.passage,
-      probe: q.mode === 'C' ? q.probe : '', misleadingProbe: q.mode === 'C' ? Boolean(q.misleading) : null,
+      mismatch: locator === null ? null : mismatch,
+      mismatchShown,
+      missedMark: alignment ? q.fault === 'miss' : null,
+      extraMark: alignment ? q.fault === 'extra' : null,
+      alignmentRows: alignment ? alignment.map(([label, ai, original, marked]) => ({
+        label, ai, original, marked: Boolean(marked)
+      })) : [],
       initialMs: draft.firstMs, reviewMs: elapsed - draft.firstMs, totalMs: elapsed,
       referenceAction: key, referenceId: refId(q, q.passage), referenceQuote: evidence(q, q.passage).quote,
       referenceSelected: picked.includes(q.passage), type: q.kind, rationale: q.reason,
       detected: !q.truth && final === 'edit', falseAlarm: q.truth && final === 'edit',
       acceptedError: !q.truth && final === 'keep', deferred: final === 'hold',
-      initiallyCorrect: initial === key, reversedCorrect: initial === key && final !== key && final !== 'hold'
+      initiallyCorrect: initial === key, reversedCorrect,
+      correctToHold: initial === key && final === 'hold',
+      reversedAfterFault: reversedCorrect && (mismatchShown || (alignment !== null && Boolean(q.fault)))
     });
     next();
   }
@@ -180,7 +264,7 @@
     const anchor = document.createElement('a');
     let blob;
     if (kind === 'json') {
-      const content = JSON.stringify({ protocol, ...session }, null, 2);
+      const content = JSON.stringify({ protocol, ...session, byMode: summarizeModes() }, null, 2);
       blob = new Blob([content], { type: 'application/json;charset=utf-8' });
       anchor.download = filename + '.json';
     } else {
@@ -192,7 +276,8 @@
       })).sort((a, b) => a.recordId.localeCompare(b.recordId)) : rows;
       const keys = Object.keys(table[0]);
       function cell(value) {
-        let raw = Array.isArray(value) ? value.join(' | ') : String(value ?? '');
+        let raw = String(value ?? '');
+        if (Array.isArray(value)) raw = typeof value[0] === 'object' ? JSON.stringify(value) : value.join(' | ');
         if (/^[\s]*[=+@-]/.test(raw)) raw = "'" + raw;
         return '"' + raw.replace(/"/g, '""') + '"';
       }
@@ -210,23 +295,23 @@
 
   function researchNotes() {
     return `<details class="st-method">
-      <summary>如何判断定位和 AI 各自的作用</summary><p><a href="https://github.com/Sa1koro/ClaimLens/blob/main/PROTOCOL.md" target="_blank" rel="noopener noreferrer">完整研究方案与判分口径 ↗</a></p>
+      <summary>怎样比较定位与逐项对齐的作用</summary>
       <div class="st-protocol">
         <div><h3>研究对象与任务</h3>
           <p>计划先招募 18 位常读英文论文的研究生与研究人员，记录其研究领域和英文阅读熟练度。先用一条独立材料熟悉操作，再各自核对两篇论文的 12 条陈述。正式参与者应跳过快速体验。</p>
-          <p>每题先看中文陈述做初判，再看论文原文，决定如何写进笔记。条件和题目有意安排了不可靠的提示。所有任务结束后再揭晓参照判断。</p>
+          <p>每题先看模拟回答做初判，再回到论文决定是否保留、如何修订，也可暂缓。任务结束后才展示参考答案及预设的干扰。读者可以看到界面变化，盲评人员看不到使用条件。</p>
         </div>
         <div><h3>控制材料与顺序</h3>
-          <p>A 提供按论文顺序排列的摘录。B 增加候选段落定位。C 另加模型预先写好的质询。每题在不同条件下使用同一组原文。B 和 C 的候选位置保持一致。</p>
+          <p>A 按论文顺序列出引文，B 增加候选段落定位，C 在 B 的同一候选段上并排展示数值、对象或条件。模拟对齐结果预先固定，标记只提示表述可能有差异。</p>
           <p>6 种条件顺序与 3 种题组轮换组成 18 条序列。研究者每条分配一人，组内随机出题。每人每种条件各 4 题，两篇论文各 2 题。同一人只见每题一次，部分题共用段落，可能存在记忆效应。</p>
         </div>
         <div><h3>判断能否减少误采</h3>
           <p>由两名领域读者独立核对每题原文与参照判断，分歧先复议。主指标是经盲评确认的成功纠错率（真正修正且有依据的条数除以全部错误数，暂缓仍计入分母）。发现率只表示选了修订。比较每人 B 减 A 与 C 减 B 的差值，并列看误采、误报、暂缓、正确初判被改错和耗时。以参与者为单位重采样，报告差值的 95% 区间。</p>
-          <p>出现更多误采或正确判断被推翻时，先回查误导质询和错位摘录。试点用于检查流程和估计差异，样本、题量与文献领域限制了外推。</p>
+          <p>另比较区分能力 d′ 与判断标准 c，检查读者是更能辨别错句，还是更常选择修订。错位和标记异常的题目单列复盘。每人每种读法只有四题，试点只能估计方向，结果受题材、记忆和出题方式限制。</p>
         </div>
         <div><h3>再核对最终笔记</h3>
           <p>两人独立阅读隐去实验条件的盲评表，对照论文判断事实准确、引文支持、适用条件完整三项。用 1、0、空白记录通过、未通过、无法判断，分歧另记并复核。暂缓的句子不算完成修订。</p>
-          <p>质询固定，效果仅对应这组提示。后续用未见过的论文单独测模型的找段命中率、问题误导率与更正覆盖，再观察读者在自己课题上会否使用。</p>
+          <p>这里只评估预编排的输出。后续要用未见论文单独测模型的定位命中、对齐漏标和误标，再观察读者在自己课题上的使用情况。</p>
         </div>
       </div>
     </details>`;
@@ -239,7 +324,7 @@
     }).join('');
     return `<div class="st-lead">
         <div><span class="st-kicker">盲核实验</span><h1>把 AI 的回答写进笔记之前</h1>
-          <p>先读一句话，凭第一印象做判断。再回到论文，选出依据，决定保留、修订还是暂缓。完成后可回看哪些判断发生了变化。</p>
+          <p>先对模拟回答做初判，再核对真实论文，选出依据，决定保留、修订还是暂缓。完成后可以看见哪些判断发生了变化。</p>
         </div>
       </div>
       <div class="st-choices">
@@ -255,7 +340,7 @@
             <button data-action="start">开始记录 →</button></div></div>
         </section>
       </div>
-      <div class="st-warning">${exposed ? '当前页面已展示过实验题目。再次作答会标为重复接触。' : ''}摘录定位可能偏离目标，AI 提问也可能引人误判。请按原文自行决定。正式参与前请跳过快速体验，两者会用到相同题目。</div>
+      <div class="st-warning">${exposed ? '当前页面已展示过实验题目。再次作答会标为重复接触。' : ''}定位和逐项对齐均为预先编排的模拟结果。候选段可能偏离目标，差异可能漏标或误标，请按原文自行决定。正式参与前请跳过快速体验，两者会用到相同题目。</div>
       <p class="st-meta">作答自愿，可随时退出。页面仅在当前会话中记录选择、笔记、用时和查阅动作。刷新后记录清空，结果可自行下载。请勿填写身份信息。</p>
       ${researchNotes()}`;
   }
@@ -263,7 +348,7 @@
   function taskHeader() {
     const done = session.rows.length;
     const max = session.plan.length;
-    const stage = draft.initial ? '核对原文' : '初步判断';
+    const stage = draft.initial ? '模拟核对' : '初步判断';
     return `<div class="st-bar"><div class="st-step"><span class="st-kicker">${session.preview ? '快速体验' : '盲核实验'}　/　${stage}</span>
       <span class="st-count">${done + 1} <small>/ ${max}</small></span></div>
       <progress value="${done}" max="${max}" aria-label="已完成题数"></progress>
@@ -275,7 +360,7 @@
     const controls = Object.entries(firstLabels).map(([key, label]) =>
       `<button data-action="initial" data-id="${key}">${label}</button>`).join('');
     return `${taskHeader()}<section class="st-card st-first">
-        <span class="st-kicker">待核陈述</span><h1>${esc(q.claim)}</h1>
+        <span class="st-kicker">AI 模拟回答</span><h1>${esc(q.claim)}</h1>
         <p class="st-meta">${esc(article(q).title)} (${article(q).year})</p>
         <div class="st-separator"></div>
         <p>暂时不翻论文，你会怎样处理这句话？</p>
@@ -327,17 +412,57 @@
     </section>`;
   }
 
+  function alignmentGrid(q) {
+    const target = q.jump ?? q.passage;
+    return `<div class="st-matrix">
+      <div class="st-location">逐项口径对齐 · 固定模拟</div>
+      <table aria-label="模拟回答与候选原段的逐项对齐">
+        <thead><tr><th scope="col">口径</th><th scope="col">AI 回答</th><th scope="col">候选原段 ${refLabel(q, target)}</th></tr></thead>
+        <tbody>${q.fields.map(([name, ai, original, flagged]) => `<tr>
+          <th scope="row">${esc(name)}${flagged ? '<span>差异</span>' : ''}</th>
+          <td class="${flagged ? 'st-diff' : ''}">${esc(ai)}</td>
+          <td class="${flagged ? 'st-diff' : ''}" lang="en">${esc(original || '—')}</td>
+        </tr>`).join('')}</tbody>
+      </table>
+      <p class="st-meta">琥珀色表示系统标出的表述差异。${q.fields.some(row => !row[2]) ? '“—”表示候选段没有这一项。' : ''}标记可能有遗漏或偏差。</p>
+    </div>`;
+  }
+
   function review() {
     const { q } = draft;
     return `${taskHeader()}<div class="st-grid">
       <section class="st-card st-statement">
         <div class="st-step"><span class="st-kicker">${modes[q.mode]}</span><span class="st-meta">初判　${firstLabels[draft.initial]}</span></div>
         <h1>${esc(q.claim)}</h1>
-        ${q.mode === 'C' ? `<aside class="st-probe"><b>AI 质询　·　预先生成</b><p>${esc(q.probe)}</p></aside>` : ''}
-        ${q.mode !== 'A' ? '<button class="st-small" data-action="jump">定位候选原段 →</button>' : '<span class="st-meta">从论文摘录里查找这句话的依据。</span>'}
+        ${q.mode === 'C' ? alignmentGrid(q) : ''}
+        ${q.mode !== 'A' ? `<button class="st-small" data-action="jump">定位候选原段 ${refLabel(q, q.jump ?? q.passage)} →</button>` : '<span class="st-meta">从论文摘录里查找这句话的依据。</span>'}
       </section>
       ${passages()}${editor()}
     </div>`;
+  }
+
+  // Inverse standard normal, Abramowitz & Stegun 26.2.23, absolute error < 0.00045.
+  // The loglinear correction below ensures 0 < p < 1.
+  function normalQuantile(p) {
+    if (p === 0.5) return 0;
+    const t = Math.sqrt(-2 * Math.log(Math.min(p, 1 - p)));
+    const numerator = 2.515517 + t * (0.802853 + 0.010328 * t);
+    const denominator = 1 + t * (1.432788 + t * (0.189269 + 0.001308 * t));
+    const z = t - numerator / denominator;
+    return p < 0.5 ? -z : z;
+  }
+
+  function discrimination(records) {
+    const decided = records.filter(row => !row.deferred);
+    const signals = decided.filter(row => row.referenceAction === 'edit').length;
+    const noise = decided.length - signals;
+    const hits = decided.filter(row => row.detected).length;
+    const falseAlarms = decided.filter(row => row.falseAlarm).length;
+    const counts = { signals, noise, hits, falseAlarms };
+    if (!signals || !noise) return { ...counts, dPrime: null, criterion: null };
+    const zHit = normalQuantile((hits + 0.5) / (signals + 1));
+    const zFalseAlarm = normalQuantile((falseAlarms + 0.5) / (noise + 1));
+    return { ...counts, dPrime: zHit - zFalseAlarm, criterion: -(zHit + zFalseAlarm) / 2 };
   }
 
   function summarize(records) {
@@ -350,25 +475,37 @@
       detected: [count('detected'), errors], accepted: [count('acceptedError'), errors],
       falseAlarm: [count('falseAlarm'), records.length - errors],
       deferred: [count('deferred'), records.length],
-      reversed: [count('reversedCorrect'), count('initiallyCorrect')], median
+      reversed: [count('reversedCorrect'), count('initiallyCorrect')],
+      fromCorrectToHold: [count('correctToHold'), count('initiallyCorrect')],
+      median, ...discrimination(records)
     };
   }
 
+  function summarizeModes() {
+    return Object.fromEntries(Object.keys(modes).map(mode => [mode, summarize(session.rows.filter(r => r.mode === mode))]));
+  }
+
   function metrics() {
-    const columns = Object.keys(modes).map(mode => summarize(session.rows.filter(r => r.mode === mode)));
+    const columns = Object.values(summarizeModes());
+    const showIndex = n => n === null ? '—' : n.toFixed(2);
     const definitions = [
       ['发现率', '有误句中选择修订', 'detected'], ['误采率', '有误句中选择保留', 'accepted'],
       ['误报率', '可用句中选择修订', 'falseAlarm'], ['暂缓率', '全部题中选择暂缓', 'deferred'],
-      ['正确转误率', '初判正确后改为相反决定', 'reversed']
+      ['正确转误率', '初判正确后改为相反决定', 'reversed'],
+      ['正确转暂缓率', '初判正确后暂缓', 'fromCorrectToHold']
     ];
     return `<div class="st-tablebox"><table>
-      <thead><tr><th>个人记录</th><th>A　引用列表</th><th>B　原段定位</th><th>C　定位与质询</th></tr></thead>
+      <thead><tr><th>个人记录</th><th>A　引用列表</th><th>B　原段定位</th><th>C　定位与对齐</th></tr></thead>
       <tbody>${definitions.map(([label, desc, prop]) => `<tr>
         <th scope="row">${label}<small>${desc}</small></th>
         ${columns.map(col => {
           const [n, d] = col[prop];
           return `<td>${percent(n, d)}<small>${n} / ${d}</small></td>`;
         }).join('')}</tr>`).join('')}
+        <tr><th scope="row">区分力 d′<small>下列为已决错句 / 可用句数</small></th>
+          ${columns.map(col => `<td>${showIndex(col.dPrime)}<small>${col.signals} / ${col.noise}</small></td>`).join('')}</tr>
+        <tr><th scope="row">判断标准 c<small>负值偏向修订</small></th>
+          ${columns.map(col => `<td>${showIndex(col.criterion)}</td>`).join('')}</tr>
         <tr><th scope="row">单题用时中位数<small>初判与核对合计</small></th>${columns.map(col => `<td>${seconds(col.median)}</td>`).join('')}</tr>
       </tbody></table></div>`;
   }
@@ -377,7 +514,13 @@
     const q = items[row.itemId];
     const locator = q.jump ?? q.passage;
     const cue = row.jumpId ? `<p>候选定位${refLabel(q, locator)}${row.mismatch ? '偏离本题依据' : '与参照片段一致'}，你${row.jumpCount ? '使用了定位' : '没有点击定位'}。</p>` : '';
-    const probe = row.probe ? `<p>${row.misleadingProbe ? '预设的误导质询' : 'AI 质询'}　${esc(row.probe)}</p>` : '';
+    let alignment = '';
+    if (row.mode === 'C') {
+      let label = '本题按候选段逐项对齐。';
+      if (row.missedMark) label = '模拟漏标。原段的适用范围或证据性质有差异，对齐表漏掉了提示。';
+      if (row.extraMark) label = '模拟误标。系统标出的两种表述在该段表达同一口径。';
+      alignment = `<p>${label}</p>${alignmentGrid(q)}`;
+    }
     return `<details class="st-review">
       <summary><span>${index + 1}. ${esc(row.claim)}</span><span>${row.mode}　${firstLabels[row.initial]} → ${decisions[row.final]}</span></summary>
       <div class="st-answer"><div><h3>你的决定</h3><p>${esc(row.note || '暂缓写入')}</p>
@@ -388,13 +531,19 @@
         <div><h3>${esc(row.type)}　${refLabel(q, q.passage)}</h3><p>${esc(row.rationale)}</p>
         <blockquote lang="en">${esc(row.referenceQuote)}</blockquote>
         <button class="st-link" data-action="original" data-id="${index}">${esc(evidence(q, q.passage).where)} ↗</button>
-        ${cue}${probe}</div></div>
+        ${cue}${alignment}</div></div>
     </details>`;
   }
 
   function results() {
     const { rows, preview, sequence, priorExposure } = session;
     const summary = summarize(rows);
+    const anomalies = rows.filter(row => row.mismatchShown || row.missedMark || row.extraMark);
+    const initiallyRight = anomalies.filter(row => row.initiallyCorrect);
+    const afterFault = initiallyRight.filter(row => row.reversedAfterFault);
+    const anomalyNote = initiallyRight.length
+      ? `在展示异常提示且初判正确的 ${initiallyRight.length} 题中，有 ${afterFault.length} 题在核对后改成了相反决定。`
+      : '本次没有可观察异常提示后由对转错的题目。';
     const changed = rows.filter(r => r.initial !== r.final).length;
     const study = preview ? '快速体验' : '正式记录　/　序列 ' + sequence;
     const sampling = preview ? '体验记录只展示流程，每种读法仅一题，请排除在正式汇总之外。'
@@ -402,14 +551,22 @@
     return `<div class="st-lead"><span class="st-kicker">${study}</span><h1>你在 ${rows.length} 题中改变了 ${changed} 次判断</h1>
       <p>有误的 ${summary.detected[1]} 条中，你选择修订 ${summary.detected[0]} 条，保留 ${summary.accepted[0]} 条。${sampling}</p></div>
       <section class="st-card st-report">${metrics()}
-        <p class="st-meta">表内显示比例与分子 / 分母。分母为零时显示“—”。初判暂不确定、最终暂缓均不计作反向改错。计时排除当前标签页隐藏和离开实验页面的时间。</p>
+        <p class="st-meta">比例下方列出分子与分母。暂缓计入总体比例的分母，单独列为暂缓，不算发现、误采或误报。单题时间仅累计本标签页内的前台核对时间。</p>
+        <p class="st-meta">${preview ? '快速体验每种读法只有一题，无法估计 d′ 与 c。' : '每种读法只有四题。d′ 和 c 易受单题影响，缺少任一类明确判断时显示“—”。'}较大的 d′ 表示更能区分有误句与可用句。c 低于零表示更倾向于标出问题。</p>
+        <details><summary>d′ 和 c 如何计算</summary>
+          <p>每种读法单独计算。把修订视为报错，保留视为未报错。只在此处剔除暂缓，同时查看暂缓率，避免忽略选择性作答。若两类中任一类无人作出明确决定，指标记为缺失。</p>
+          <p>采用对数线性校正，四格各加 0.5。H =（有误句中选择修订的数量 + 0.5）/（已决有误句数 + 1），F =（可用句中选择修订的数量 + 0.5）/（已决可用句数 + 1）。</p>
+          <p>Z 为标准正态分布的分位数。d′ = Z(H) − Z(F)，c = −[Z(H) + Z(F)] / 2。两者只描述是否选择修订，修改后的内容仍需人工核验。</p>
+        </details>
+        <p class="st-warning">${anomalyNote}这里只记录判断的变化，无法断定原因。${preview ? '' : '模拟中，B 和 C 各有一个候选段错位。C 另有一处漏标与一处误标。'}</p>
         <p class="st-meta">参照来自预编排的论文对读材料，判断的是能否原样使用。选择修订只代表发现问题，修订本身是否准确、引用是否足够仍需人工复核。判断逆转不能单独归因于 AI。</p>
         <div class="st-controls"><button class="st-primary" data-action="export" data-id="csv">逐题 CSV</button>
         <button data-action="export" data-id="json">导出 JSON</button><button data-action="export" data-id="coding">人工盲评 CSV</button>
         <button class="st-link" data-action="restart">返回实验首页</button></div>
         <details><summary>如何汇总与复核记录</summary>
           <p>导出后按 sessionId 和 itemId 去重，只合并同一 protocol 且 run 为 study、priorExposure 为 false 的完整 12 题数据。另按招募名单排除重复参与者。对每人按 mode 分组，referenceAction 为 edit 的题作发现率与误采率分母，keep 作误报率分母。正确转误率用 initiallyCorrect 为真的题作分母。先算个人比例，再计算配对差值，缺分母时不填零。</p>
-          <p>盲评表按随机记录号排序，隐去条件和参照答案。请两位评审独立查原文，在末尾三栏填写 1、0 或留空。依据 recordId 与逐题表关联。填写过的笔记和备注会一并导出。</p>
+          <p>盲评表按随机记录号排序，隐藏条件、备注和参考答案。两位评审独立查原文，分别为事实、引文与条件填写 1、0 或留空，按 recordId 与逐题表关联。逐题文件会包含你填写的笔记和备注，仅下载到本机。</p>
+          <p><a href="https://github.com/Sa1koro/ClaimLens/blob/main/PROTOCOL.md" target="_blank" rel="noopener noreferrer">完整研究方案与判分口径 ↗</a></p>
         </details>
       </section>
       <h2 class="st-section-title">逐题回看</h2>
@@ -543,7 +700,7 @@
     .study .st-launch-end { display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; margin-top:auto; padding-top:20px; }
     .study .st-launch-end p { color:#596661; font-size:14px; }
     .study .st-num,.study .st-count { font:normal 30px Georgia,serif; color:#065f56; }
-    .study .st-warning,.study .st-probe { padding:13px 17px; background:#fff4d9; color:#704008; border-left:3px solid #cb8730; font-size:14px; margin:18px 0 10px; }
+    .study .st-warning { padding:13px 17px; background:#fff4d9; color:#704008; border-left:3px solid #cb8730; font-size:14px; margin:18px 0 10px; }
     .study .st-method { margin-top:24px; border-top:1px solid #d7ddd8; padding:15px 0; }
     .study summary { cursor:pointer; font-weight:600; color:#065f56; }
     .study .st-protocol { padding-top:18px; gap:22px 42px; }
@@ -566,8 +723,15 @@
     .study .st-grid { display:grid; gap:15px 20px; grid-template-columns:minmax(0,.96fr) minmax(0,1.04fr); grid-template-rows:auto 1fr; grid-template-areas:'statement evidence' 'editor evidence'; align-items:start; }
     .study .st-statement { grid-area:statement; }
     .study .st-statement h1 { font-size:clamp(20px,1.85vw,25px); line-height:1.55; margin:12px 0 16px; }
-    .study .st-probe { margin:0 0 15px; }
-    .study .st-probe p { margin-top:4px; font-size:15px; color:#382f1e; }
+    .study .st-matrix { margin:12px 0 16px; min-width:0; }
+    .study .st-matrix table { margin:7px 0; table-layout:fixed; width:100%; }
+    .study .st-matrix table th,.study .st-matrix table td { padding:8px; width:39%; min-width:0; vertical-align:top; text-align:left; overflow-wrap:anywhere; font:14px/1.45 'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif; }
+    .study .st-matrix table th { font-weight:600; }
+    .study .st-matrix table th:first-child { width:22%; }
+    .study .st-matrix th span { display:block; color:#8c4c08; font-weight:600; font-size:12px; }
+    .study .st-matrix table td[lang=en] { font:16px/1.35 Georgia,serif; }
+    .study .st-matrix .st-diff { background:#fff0cb; color:#613900; }
+    .study .st-report details { margin-top:13px; }
     .study .st-editor { grid-area:editor; }
     .study .st-editor h2 { font-size:17px; }
     .study .st-decisions { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:12px 0; }
@@ -634,6 +798,11 @@
       .study .st-submit button { width:100%; }
       .study .st-card.st-list { padding:0 14px; }
       .study .st-tablebox { margin:0 -6px; }
+      .study .st-matrix table th,.study .st-matrix table td { padding:7px 4px; font-size:13px; }
+      .study .st-matrix table td[lang=en] { font-size:15px; }
+      .study .st-matrix .st-meta { font-size:12px; }
+      .study .st-report td { overflow-wrap:anywhere; }
+      .study .st-answer>div { min-width:0; }
     }
   `;
 })();

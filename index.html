@@ -9,7 +9,7 @@
 <body>
 <header><div class="top wide">
 <a class="brand" href="#read" aria-label="ClaimLens 对读首页"><svg width="33" height="34" viewBox="0 0 34 34" fill="none" aria-hidden="true"><rect x="2" y="5" width="19" height="24" rx="3" stroke="currentColor" stroke-width="2.1"/><path d="M6 11h11m-11 5h7M6 21h4" stroke="currentColor" stroke-width="1.8"/><circle cx="21.5" cy="16" r="8.5" stroke="currentColor" stroke-width="2.5" fill="#f1c76c" fill-opacity=".62"/><path d="m27 23 5.5 6.5" stroke="currentColor" stroke-width="3"/></svg><b>ClaimLens</b>对读</a>
-<nav id="navigation"><a href="#read">论文对读</a><a href="#audit">追查勘误</a><a href="#bring">我的材料</a><a href="#study">盲核实验</a></nav>
+<nav id="navigation"><a href="#read">论文对读</a><a href="#audit">追查勘误</a><a href="#bring">我的材料</a><a href="#bench">错误回放</a><a href="#study">盲核实验</a></nav>
 <div class="topact"><button class="quiet" onclick="help()" aria-label="使用指南与快捷键" title="使用指南与快捷键">?</button><button class="notebtn" onclick="notebook()"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 2.5h12.5V18H4zM2 6h4M2 10h4M2 14h4M9 6h5"/></svg>笔记 <b id="ncount">0</b></button></div>
 </div></header>
 <main class="wide" id="main"></main>
@@ -17,7 +17,9 @@
 <dialog id="modal"></dialog><div class="toast" id="toast" role="status"></div>
 <script src="evidence.js"></script>
 <script src="reader.js"></script>
+<script src="canvas.js"></script>
 <script src="audit.js"></script>
+<script src="bench.js"></script>
 <script src="study.js"></script>
 <script src="workspace.js"></script>
 </body></html>

@@ -125,6 +125,69 @@
     </section>`;
   }
 
+  // 整数以 0.01 mV 为单位，保证逐行相减没有浮点尾差。
+  const pairs = [[124, 134], [196, 206], [153, 163], [211, 221], [179, 189], [137, 147]];
+  const reading = n => number(n / 100, 2);
+  const question = '两列读数能否追溯到各自的采集文件和时间戳？用标准样本复测后，偏移还在吗？';
+
+  function practice() {
+    return `<details class="ad-sheet ad-practice">
+      <summary>试查原始数据 · 两列读数的差值有什么规律？（合成练习）</summary>
+      <p class="ad-dim">这是独立的模拟数据，与下方论文及真实人物、机构无关。A 和 B 分别记录同一组样本的电压，单位为 mV。</p>
+      <div class="ad-line"><span role="status" id="ap-progress"></span>
+        <div><button type="button" class="ad-reset" id="ap-all">全部做差</button>
+        <button type="button" class="ad-reset" id="ap-clear">重来</button></div>
+      </div>
+      <table aria-label="合成电压读数与差值，单位毫伏">
+        <thead><tr><th scope="col">样本</th><th scope="col">A</th><th scope="col">B</th><th scope="col">B − A</th><th scope="col">残差</th></tr></thead>
+        <tbody>${pairs.map(([a, b], i) => `<tr>
+          <th scope="row">${i + 1}</th><td>${reading(a)}</td><td>${reading(b)}</td>
+          <td><button type="button" class="ad-reset" aria-label="样本 ${i + 1} 做差">做差</button><span hidden></span></td><td>—</td>
+        </tr>`).join('')}</tbody>
+      </table>
+      <label for="ap-offset">假设 B 的固定偏移为 <output for="ap-offset" id="ap-value"></output> mV，残差 = B − A − 偏移。</label>
+      <input type="range" id="ap-offset" min="0" max="20" step="1" value="0">
+      <div id="ap-finding" hidden>
+        <p class="ad-explain">六行读数差都是 +0.10 mV。试把偏移调到 0.10，观察残差。固定的校准偏差、导出时复制一列再加常数，都可能产生这种规律。仅凭六行数据无法判断成因，也不能认定学术不端。</p>
+        <p><strong>下一步要查：</strong>${question}</p>
+        <button type="button" class="ad-save">把问题和计算记录加入笔记</button>
+      </div>
+    </details>`;
+  }
+
+  function bindPractice(panel) {
+    const rows = panel.querySelectorAll('tbody tr');
+    const offset = panel.querySelector('#ap-offset');
+    const done = new Set();
+    function refresh() {
+      panel.querySelector('#ap-progress').textContent = `已计算 ${done.size} / ${pairs.length} 行`;
+      panel.querySelector('#ap-value').textContent = reading(offset.value);
+      offset.setAttribute('aria-valuetext', reading(offset.value) + ' 毫伏');
+      panel.querySelector('#ap-finding').hidden = done.size !== pairs.length;
+      rows.forEach((row, i) => {
+        const [a, b] = pairs[i];
+        const shown = done.has(i);
+        row.querySelector('button').hidden = shown;
+        const value = row.querySelector('span');
+        value.hidden = !shown;
+        value.textContent = '+' + reading(b - a);
+        row.cells[4].textContent = shown ? reading(b - a - offset.value) : '—';
+      });
+    }
+    rows.forEach((row, i) => row.addEventListener('click', () => { done.add(i); refresh(); }));
+    offset.addEventListener('input', refresh);
+    panel.querySelector('#ap-all').addEventListener('click', () => { pairs.forEach((_, i) => done.add(i)); refresh(); });
+    panel.querySelector('#ap-clear').addEventListener('click', () => { done.clear(); offset.value = 0; refresh(); });
+    panel.querySelector('.ad-save').addEventListener('click', () => {
+      const log = pairs.map(([a, b], i) => `样本 ${i + 1}：B ${reading(b)} − A ${reading(a)} = ${reading(b - a)}，残差 ${reading(b - a - offset.value)}。`);
+      window.saveNote({id: 'synthetic-pairs', original: '两列合成读数相差固定数值，能否判断原因？', text: question,
+        status: '存疑', source: 'ClaimLens 合成表格，样本 1–6，单位 mV。',
+        scope: '合成练习，仅核对差值与残差。成因待查，不涉及真实人物或机构。',
+        quote: `假设 B 的固定偏移为 ${reading(offset.value)} mV。\n` + log.join('\n')});
+    });
+    refresh();
+  }
+
   function markup() {
     const controls = steps.map((step, i) => `<li><button type="button" data-step="${i}" aria-pressed="false">
       <span><span class="ad-seq">${i + 1}　</span>${step.name}</span><b>${step.value}</b>
@@ -140,6 +203,7 @@
         <h1 id="ad-claim">${claim}</h1>
         <p class="ad-dim">${scope}</p>
       </div>
+      ${practice()}
       <section class="ad-sheet ad-steps" aria-labelledby="ad-steps-title">
         <div class="ad-line"><h2 id="ad-steps-title">点选一步，查看怎么算</h2>${link(replication + '#page=22', '复核论文表 3')}</div>
         <ol>${controls}</ol>
@@ -226,7 +290,8 @@
     const stepButtons = root.querySelectorAll('[data-step]');
     const weightButtons = root.querySelectorAll('[data-weight]');
     const noteButtons = root.querySelectorAll('[data-status]');
-    const rows = root.querySelectorAll('tbody tr');
+    const rows = root.querySelectorAll('.ad-math tbody tr');
+    bindPractice(find('.ad-practice'));
     const draft = find('#ad-draft');
 
     function update() {
@@ -319,7 +384,8 @@
         draft.reportValidity();
         return;
       }
-      window.saveNote({id: 'debt', original: claim, text, status: state.status, source: sources.join('\n'), quote: record()});
+      window.saveNote({id: 'debt', original: claim, text, status: state.status, source: sources.join('\n'),
+        scope: '依据复核论文表 2 公布的一位小数国均值近似复算，并与表 3 对照。未从逐年原始记录独立复现。', quote: record()});
     });
     update();
     showDraft();
@@ -393,6 +459,14 @@
     .audit .ad-branches { font-size:14px; background:#faf6eb; padding:8px 12px; margin:9px 0; }
     .audit .ad-branches div { display:flex; gap:10px; justify-content:space-between; align-items:center; }
     .audit .ad-branches dd { font:normal 18px/1.55 Georgia,serif; color:var(--ad-gold); }
+    .audit .ad-practice { margin:0 0 16px; padding-block:12px; font-size:14px; }
+    .audit .ad-practice .ad-line { margin:10px 0; }
+    .audit .ad-practice th,.audit .ad-practice td { width:20%; padding:5px 2px; }
+    .audit .ad-practice th:first-child { width:13%; }
+    .audit .ad-practice th:nth-child(4) { width:27%; }
+    .audit .ad-practice input { display:block; width:100%; margin:12px 0 6px; accent-color:var(--ad-green); }
+    .audit .ad-practice output { color:var(--ad-green); font-weight:650; }
+    .audit .ad-practice [hidden] { display:none; }
     @media (max-width:900px) {
       .audit .ad-layout { grid-template-columns:1fr; }
       .audit .ad-steps button { padding:9px; text-align:center; }

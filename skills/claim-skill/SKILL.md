@@ -21,12 +21,25 @@ description: 为 ClaimLens 对读制作可导入的核对材料。用户要核�
 5. 用 `root` 标识支撑该句的底层研究或数据，如原研究 DOI 或注册号。同一研究的预印本、正式版、更正、转载和引用它的转述共用相同标识。多篇复用同一批数据的分析也标同根。只有确认独立取证才分根，无法确定时填空串。保持整个文件中的标识一致。
 6. 把证据和问题交给读者复核，出题模型不能独自定案。只在原文足以支持时给出保留条件的候选改写 `revision`。证据不足、来源冲突待解或无需改写时填空串。失效链接、读不到原件等缺口可在 `probe` 中转为待查问题。
 
+## 把待核句与同一来源逐项对齐
+
+给每条来源增加 `alignments` 数组，每条来源最多 12 行。优先核对数值、单位、分母、统计对象、时间窗、范围与条件，保留有差异和相符的关键字段。用独立的行检查口径，即使同一个数字在上下文中出现过。只在该来源中取证。每行包含四个字符串。
+
+- `field` 是简短的字段名，例如“分母”。
+- `claim` 从上层待核句中逐字摘取一个非空连续片段。
+- `evidence` 从当前这条来源的 `context` 中逐字摘取一个非空连续片段，保留原语言、大小写、标点、单位和限定词。优先选择能区分统计对象、组别或方法的词组。切勿用翻译填这个字段。
+- `signal` 只取“相符”“差异”“待核”之一，表示该字段的候选判断。只有数字相同、统计口径不明时将口径标为“待核”。缺少可比片段时省去该行，在 `probe` 中说明缺口。没有可逐字对照的字段时用空数组。
+
+只提供候选提示。人工核查范围、读者的标记和是否写入笔记均由读者在页面中选择。
+
 ## 输出约定
 
 最终只输出一个 UTF-8 JSON 对象。严格使用以下键与嵌套结构，省去 Markdown、说明和额外字段。
 
 ```json
-{"claims":[{"claim":"待核句","probe":"需要核对什么？","revision":"","sources":[{"title":"原件标题及版本","url":"","locator":"第 3 页，表 1，第 2 行","root":"","quote":"连续短引","context":"包含连续短引的原文上下文"}]}]}
+{"claims":[{"claim":"平均有 74.5% 的生成陈述获得了引用的充分支持。","probe":"这里按生成陈述还是按引用计数？","revision":"","sources":[{"title":"Evaluating Verifiability in Generative Search Engines (2023)","url":"https://aclanthology.org/2023.findings-emnlp.467.pdf#page=7","locator":"§4.2, p. 7007","root":"10.18653/v1/2023.findings-emnlp.467","quote":"51.5% of generated statements","context":"When averaging across all systems, a mere 51.5% of generated statements are fully supported with citations (recall), and only 74.5% of citations fully support their associated statements (precision).","alignments":[{"field":"统计对象","claim":"生成陈述","evidence":"generated statements","signal":"相符"},{"field":"数值","claim":"74.5%","evidence":"51.5%","signal":"差异"}]}]}]}
 ```
 
-返回前逐项核对。`claims` 为 1–12 项，每项 `sources` 为 1–5 条可定位的来源，无可核来源时用 `[]` 并清空 `revision`。所有叶子字段都是字符串。`url` 只填确实核过的公开 HTTPS 地址，本地或未确认时填空串。`locator` 填可复查的页码、章节、段落或图表位置。解析 JSON 后，每个短引必须非空、与原件一致且为 `context` 的精确子串。用标准 JSON 转义引号、反斜杠与换行。
+示例引文取自 Liu、Zhang 和 Liang 的 [论文第 7 页](https://aclanthology.org/2023.findings-emnlp.467.pdf#page=7)，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 合并换行，中文待核句为模拟改编。实际输出请使用本次材料。
+
+返回前逐项核对。`claims` 为 1–12 项，每项 `sources` 为 1–5 条可定位的来源，无可核来源时用 `[]` 并清空 `revision`。所有叶子字段都是字符串。`url` 只填确实核过的公开 HTTPS 地址，本地或未确认时填空串。`locator` 填可复查的页码、章节、段落或图表位置。解析 JSON 后，每个短引和字段证据必须非空、与原件一致且为所属 `context` 的精确子串。检查每行 `claim` 也能在待核句中逐字找到。用标准 JSON 转义引号、反斜杠与换行。
